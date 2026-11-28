@@ -77,5 +77,28 @@ npm run dev
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
 
+## 行为观测缺数口径与分析报告
+
+行为观测的「参与个体数」是缺数敏感字段，规则见 `backend/app/behavior_stats.py`：
+
+- **缺数（未计数）**：登记时留空，内部存 `None`、计数状态标 `缺数`。它仍是一次真实样次，
+  照常贡献行为频次，但不进群体均值的分母，也不会被当成 0。
+- **实际 0**：明确填 `0`，计数状态为 `已计数`，是合法数值，照常参与算数平均。
+- **群体均值**只按有效计数样次（含实际 0）计算；全部缺数时返回 `null`，不写假均值。
+- 观测详情同时保留 `原始记载`、`计数状态` 和 `补报历史`，缺失与 0 在清单、导出、回查里都可区分。
+
+分析报告入口（`backend/app/routers/behavior_analysis.py`，前端「行为分析报告」页）：
+
+- `GET /api/behavior-analysis/effective-samples`：签发前核对有效样次清单，
+  报表与观测清单按同一批 id 取数。
+- `POST /api/behavior-analysis/reports`：签发即把当时统计冻结成快照；
+  之后补报/数据同步不覆盖已发布统计，`GET /api/behavior-analysis/reports/{id}` 按签发凭据回查。
+- `POST /api/behavior-analysis/observations/{id}/supplement`：个体数补报，
+  带幂等回执（`BC-xxxx`）。同一观测的补报重投或并发只发同一张回执、只算一次计数资格。
+- `GET /api/behavior-analysis/pending-supplements`：退回补充的待补清单；
+  退回件不具备已审计数资格，补报后回到待提交，需重新递交。
+- 全部缺数时报告的 `signing_guidance` 会告知可签的部分指标、是否需要改签，
+  以及补齐后从数据分析模块的「提交报告」入口提交下一版。
+
 领域：应用开发
 子方向：web前端/全栈开发

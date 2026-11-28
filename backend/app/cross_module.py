@@ -77,7 +77,13 @@ def build_migration_from_locations(track_individual: str) -> dict[str, Any]:
 
 
 def analyze_behavior_for_data_analysis(species_name: str) -> dict[str, Any]:
-    """从 behavior_observe 抽取指定物种行为类型与频次统计，供数据分析模块使用。"""
+    """从 behavior_observe 抽取指定物种行为类型与频次统计，供数据分析模块使用。
+
+    口径修复：参与个体数缺数的样次照常贡献行为频次，但不进群体均值的分母；
+    实际记录的 0 是有效计数，参与算数平均；全部缺数时均值返回 None，
+    不把缺数当 0 算出假均值。
+    """
+    from app.behavior_stats import build_behavior_stats, is_evidence
     from app.store import store
     observations = [
         row for row in store.rows("behavior_observe")
@@ -86,26 +92,29 @@ def analyze_behavior_for_data_analysis(species_name: str) -> dict[str, Any]:
     if not observations:
         return {"error": f"未找到物种 {species_name} 的行为观测数据", "observation_count": 0}
 
-    behavior_types: dict[str, int] = {}
-    total_individuals = 0
-    for row in observations:
-        btype = str(row.get("行为类型", "未分类"))
-        behavior_types[btype] = behavior_types.get(btype, 0) + 1
-        try:
-            total_individuals += int(row.get("参与个体数", 0))
-        except (ValueError, TypeError):
-            pass
-
-    dominant_behavior = max(behavior_types, key=behavior_types.get) if behavior_types else "未知"
+    stats = build_behavior_stats(observations)
+    dominant_behavior = (
+        max(stats["behavior_frequency"], key=stats["behavior_frequency"].get)
+        if stats["behavior_frequency"] else "未知"
+    )
 
     return {
         "species": species_name,
-        "observation_count": len(observations),
-        "behavior_distribution": behavior_types,
+        "observation_count": stats["sample_count"],
+        "behavior_distribution": stats["behavior_frequency"],
         "dominant_behavior": dominant_behavior,
-        "total_participants": total_individuals,
-        "avg_group_size": round(total_individuals / len(observations), 2) if observations else 0,
-        "source_record_ids": [r["id"] for r in observations],
+        # total_participants 只累加有效计数样次，缺数不再按 0 计入。
+        "total_participants": stats["total_participants"],
+        # 兼容旧字段：无有效样次时为 None，避免写出假均值。
+        "avg_group_size": stats["avg_group_size"],
+        "mean_available": stats["mean_available"],
+        "valid_sample_count": stats["valid_sample_count"],
+        "valid_sample_ids": stats["valid_sample_ids"],
+        "missing_sample_count": stats["missing_sample_count"],
+        "missing_sample_ids": stats["missing_sample_ids"],
+        "zero_sample_ids": stats["zero_sample_ids"],
+        "sample_details": stats["valid_samples"] + stats["missing_samples"],
+        "source_record_ids": stats["source_record_ids"],
     }
 
 

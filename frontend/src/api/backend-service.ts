@@ -114,3 +114,59 @@ export async function loadDataQuality(): Promise<any> {
   if (!response.ok) throw new Error('数据质量概览读取失败')
   return await response.json()
 }
+
+// 行为分析报告：缺数口径的有效样次、签发快照与个体数补报回执。
+export async function getEffectiveSamples(species = ''): Promise<any> {
+  const query = species ? `?species=${encodeURIComponent(species)}` : ''
+  const response = await request(`/api/behavior-analysis/effective-samples${query}`)
+  if (!response.ok) throw new Error('有效样次清单读取失败')
+  return await response.json()
+}
+
+export async function getPendingSupplements(): Promise<any> {
+  const response = await request('/api/behavior-analysis/pending-supplements')
+  if (!response.ok) throw new Error('待补清单读取失败')
+  return await response.json()
+}
+
+export async function publishBehaviorReport(species = '', title?: string): Promise<any> {
+  const response = await request('/api/behavior-analysis/reports', {
+    method: 'POST',
+    body: JSON.stringify({ species: species || null, title: title || null }),
+  })
+  if (!response.ok) throw new Error('分析报告签发失败')
+  return await response.json()
+}
+
+export async function listBehaviorReports(): Promise<any> {
+  const response = await request('/api/behavior-analysis/reports')
+  if (!response.ok) throw new Error('分析报告列表读取失败')
+  return await response.json()
+}
+
+export async function getBehaviorReport(reportId: number): Promise<any> {
+  const response = await request(`/api/behavior-analysis/reports/${reportId}`)
+  if (!response.ok) throw new Error('分析报告回查失败')
+  return await response.json()
+}
+
+export async function submitCountSupplement(observationId: number, value: string): Promise<any> {
+  const response = await request(
+    `/api/behavior-analysis/observations/${observationId}/supplement`,
+    { method: 'POST', body: JSON.stringify({ value: value === '' ? null : value }) },
+  )
+  if (!response.ok) throw new Error('个体数补报受理失败')
+  return await response.json()
+}
+
+export async function getReceipt(receiptNo: string): Promise<any> {
+  const response = await request(`/api/behavior-analysis/receipts/${encodeURIComponent(receiptNo)}`)
+  if (!response.ok) throw new Error('回执查询失败')
+  return await response.json()
+}
+
+export async function listReceipts(): Promise<any> {
+  const response = await request('/api/behavior-analysis/receipts')
+  if (!response.ok) throw new Error('回执列表读取失败')
+  return await response.json()
+}
